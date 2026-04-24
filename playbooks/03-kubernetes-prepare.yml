@@ -1,0 +1,15 @@
+---
+# Playbook 03 - Kubernetes Preparation
+# Installs containerd, kubeadm, kubelet, kubectl and configures firewall
+
+- name: Prepare Kubernetes nodes
+  hosts: k8s_cluster
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../group_vars/all.yml
+  
+  roles:
+    - containerd
+    - kubernetes
+    - firewall

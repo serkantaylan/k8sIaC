@@ -1,0 +1,13 @@
+---
+# Playbook 07 - Install Cilium CNI
+# Deploys Cilium network plugin with Hubble observability
+
+- name: Install Cilium CNI
+  hosts: "{{ groups['masters'][0] }}"
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../group_vars/all.yml
+  
+  roles:
+    - cilium

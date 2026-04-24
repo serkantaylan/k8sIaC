@@ -1,0 +1,17 @@
+---
+# Worker Join Role - Join worker nodes to the cluster
+
+- name: Check if node is already part of cluster
+  ansible.builtin.stat:
+    path: /etc/kubernetes/kubelet.conf
+  register: kubelet_conf
+
+- name: Get join command from first master
+  ansible.builtin.set_fact:
+    worker_join_command: "{{ hostvars[groups['masters'][0]]['k8s_join_command'] }}"
+  when: not kubelet_conf.stat.exists
+
+- name: Join cluster as worker
+  ansible.builtin.shell: "{{ worker_join_command }}"
+  when: not kubelet_conf.stat.exists
+  register: worker_join_result

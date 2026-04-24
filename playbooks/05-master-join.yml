@@ -1,0 +1,20 @@
+---
+# Playbook 05 - Join Additional Masters
+# Joins remaining master nodes to form HA control plane
+
+- name: Join additional master nodes
+  hosts: masters
+  become: true
+  gather_facts: true
+  serial: 1
+  vars_files:
+    - ../group_vars/all.yml
+  
+  tasks:
+    - name: Skip first master (already initialized)
+      ansible.builtin.meta: end_host
+      when: inventory_hostname == groups['masters'][0]
+    
+    - name: Include master_join role
+      ansible.builtin.include_role:
+        name: master_join

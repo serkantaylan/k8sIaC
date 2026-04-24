@@ -1,0 +1,127 @@
+---
+# ============================================
+# Kubernetes Cluster Configuration
+# ============================================
+kubernetes_version: "1.35"
+kubernetes_package_version: "1.35.0"
+cluster_name: "prod-k8s-cluster"
+
+# Control Plane Endpoint (Virtual IP)
+control_plane_endpoint: "192.168.100.100"
+control_plane_port: 6443
+
+# Network Configuration
+pod_network_cidr: "192.168.0.0/16"
+service_cidr: "10.96.0.0/12"
+
+# ============================================
+# Node Information
+# ============================================
+master_nodes:
+  - name: k8s-master01
+    ip: 192.168.100.20
+  - name: k8s-master02
+    ip: 192.168.100.21
+  - name: k8s-master03
+    ip: 192.168.100.22
+
+worker_nodes:
+  - name: k8s-worker01
+    ip: 192.168.100.30
+  - name: k8s-worker02
+    ip: 192.168.100.31
+  - name: k8s-worker03
+    ip: 192.168.100.32
+
+haproxy_nodes:
+  - name: k8s-haproxy01
+    ip: 192.168.100.10
+  - name: k8s-haproxy02
+    ip: 192.168.100.11
+
+# ============================================
+# Network Configuration
+# ============================================
+network:
+  vlan_id: 100
+  vlan_name: "[LAB]-KUBERNETES"
+  network_cidr: "192.168.100.0/24"
+  subnet_mask: "255.255.255.0"
+  gateway: "192.168.100.1"
+  virtual_ip: "192.168.100.100"
+
+# ============================================
+# HAProxy Configuration
+# ============================================
+haproxy:
+  stats_port: 8443
+  stats_user: "admin"
+  stats_password: "ChangeMe123!"
+  api_port: 6443
+
+# ============================================
+# Jenkins Configuration
+# ============================================
+jenkins:
+  ip: "192.168.100.14"
+  port: 8080
+  domain: "jenkins.example.com"
+
+# ============================================
+# Keepalived Configuration
+# ============================================
+keepalived:
+  virtual_router_id: 51
+  auth_pass: "ChangeMe456!"
+  interface: "ens192"
+
+# ============================================
+# Cilium CNI Configuration
+# ============================================
+cilium:
+  version: "1.16.5"
+  helm_version: "1.16.5"
+  hubble:
+    enabled: true
+    relay: true
+    ui: true
+
+# ============================================
+# Container Runtime
+# ============================================
+container_runtime: "containerd"
+containerd_version: "latest"
+
+# ============================================
+# System Configuration
+# ============================================
+selinux_state: "permissive"
+timezone: "Europe/Istanbul"
+ntp_servers:
+  - "0.tr.pool.ntp.org"
+  - "1.tr.pool.ntp.org"
+
+# ============================================
+# /etc/hosts entries
+# ============================================
+hosts_entries:
+  - ip: "192.168.100.10"
+    hostname: "k8s-haproxy01"
+  - ip: "192.168.100.11"
+    hostname: "k8s-haproxy02"
+  - ip: "192.168.100.20"
+    hostname: "k8s-master01"
+  - ip: "192.168.100.21"
+    hostname: "k8s-master02"
+  - ip: "192.168.100.22"
+    hostname: "k8s-master03"
+  - ip: "192.168.100.30"
+    hostname: "k8s-worker01"
+  - ip: "192.168.100.31"
+    hostname: "k8s-worker02"
+  - ip: "192.168.100.32"
+    hostname: "k8s-worker03"
+  - ip: "192.168.100.100"
+    hostname: "k8s-api"
+  - ip: "192.168.100.14"
+    hostname: "jenkins.example.com"

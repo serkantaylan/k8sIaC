@@ -1,0 +1,27 @@
+---
+# Site Playbook - Full Kubernetes HA Cluster Deployment
+# Usage: ansible-playbook site.yml
+
+- name: Include all playbooks
+  ansible.builtin.import_playbook: playbooks/01-prepare-all.yml
+
+- name: Include HAProxy playbook
+  ansible.builtin.import_playbook: playbooks/02-haproxy-keepalived.yml
+
+- name: Include Kubernetes prepare playbook
+  ansible.builtin.import_playbook: playbooks/03-kubernetes-prepare.yml
+
+- name: Include Master init playbook
+  ansible.builtin.import_playbook: playbooks/04-master-init.yml
+
+- name: Include Master join playbook
+  ansible.builtin.import_playbook: playbooks/05-master-join.yml
+
+- name: Include Worker join playbook
+  ansible.builtin.import_playbook: playbooks/06-worker-join.yml
+
+- name: Include Cilium CNI playbook
+  ansible.builtin.import_playbook: playbooks/07-cilium-cni.yml
+
+- name: Include verification playbook
+  ansible.builtin.import_playbook: playbooks/08-verify.yml

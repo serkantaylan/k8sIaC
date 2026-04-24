@@ -1,0 +1,13 @@
+---
+# Playbook 01 - Prepare All Nodes
+# Applies common configuration to all nodes
+
+- name: Prepare all nodes
+  hosts: all_nodes
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../group_vars/all.yml
+  
+  roles:
+    - common

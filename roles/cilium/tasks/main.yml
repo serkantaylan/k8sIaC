@@ -1,0 +1,71 @@
+---
+# Cilium CNI Role - Install Cilium network plugin with Hubble observability
+
+- name: Check if Helm is installed
+  ansible.builtin.stat:
+    path: /usr/local/bin/helm
+  register: helm_binary
+
+- name: Install Helm (required for Cilium)
+  ansible.builtin.shell: |
+    cd /tmp
+    curl -fsSL -o helm.tar.gz https://get.helm.sh/helm-v3.16.3-linux-amd64.tar.gz
+    tar -xzf helm.tar.gz
+    mv linux-amd64/helm /usr/local/bin/helm
+    chmod +x /usr/local/bin/helm
+    rm -rf helm.tar.gz linux-amd64
+  when: not helm_binary.stat.exists
+
+- name: Create Helm symlink in /usr/bin
+  ansible.builtin.file:
+    src: /usr/local/bin/helm
+    dest: /usr/bin/helm
+    state: link
+    force: true
+
+- name: Add Cilium Helm repository
+  ansible.builtin.shell: |
+    /usr/local/bin/helm repo add cilium https://helm.cilium.io/
+    /usr/local/bin/helm repo update
+  environment:
+    KUBECONFIG: /root/.kube/config
+
+- name: Install Cilium via Helm
+  ansible.builtin.shell: |
+    /usr/local/bin/helm upgrade --install cilium cilium/cilium \
+      --version {{ cilium.helm_version }} \
+      --namespace kube-system \
+      --set ipam.mode=kubernetes \
+      --set kubeProxyReplacement=true \
+      --set k8sServiceHost={{ control_plane_endpoint }} \
+      --set k8sServicePort={{ control_plane_port }} \
+      --set hubble.enabled={{ cilium.hubble.enabled | lower }} \
+      --set hubble.relay.enabled={{ cilium.hubble.relay | lower }} \
+      --set hubble.ui.enabled={{ cilium.hubble.ui | lower }} \
+      --set operator.replicas=2
+      --set ingressController.enabled=true \
+      --set ingressController.loadbalancerMode=shared \
+      --set ingressController.service.type=NodePort \
+      --set ingressController.service.insecureNodePort=30080
+  environment:
+    KUBECONFIG: /root/.kube/config
+
+- name: Wait for Cilium pods to be ready
+  ansible.builtin.shell: |
+    kubectl wait --for=condition=Ready pods -l k8s-app=cilium -n kube-system --timeout=300s
+  register: cilium_ready
+  retries: 10
+  delay: 30
+  until: cilium_ready.rc == 0
+  ignore_errors: true
+
+- name: Verify Cilium status
+  ansible.builtin.shell: |
+    kubectl -n kube-system exec ds/cilium -- cilium status --brief
+  register: cilium_status
+  changed_when: false
+  ignore_errors: true
+
+- name: Display Cilium status
+  ansible.builtin.debug:
+    msg: "{{ cilium_status.stdout_lines | default(['Cilium is initializing...']) }}"

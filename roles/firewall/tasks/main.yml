@@ -1,0 +1,47 @@
+---
+# Firewall Role - Configure firewall rules based on node type
+
+- name: Ensure firewalld is running
+  ansible.builtin.systemd:
+    name: firewalld
+    enabled: true
+    state: started
+
+- name: Configure firewall for Master nodes
+  ansible.posix.firewalld:
+    port: "{{ item }}"
+    permanent: true
+    state: enabled
+    immediate: true
+  loop:
+    - 6443/tcp      # Kubernetes API
+    - 2379-2380/tcp # etcd
+    - 10250/tcp     # Kubelet API
+    - 10251/tcp     # kube-scheduler
+    - 10252/tcp     # kube-controller-manager
+    - 10257/tcp     # kube-controller-manager (secure)
+    - 10259/tcp     # kube-scheduler (secure)
+    - 8472/udp      # Cilium VXLAN
+    - 4240/tcp      # Cilium health checks
+    - 4244/tcp      # Hubble relay
+    - 9100/tcp      # Node Exporter
+    - 4240/tcp      # Cilium health checks
+    - 4244/tcp      # Hubble relay
+  when: "'masters' in group_names"
+
+- name: Configure firewall for Worker nodes
+  ansible.posix.firewalld:
+    port: "{{ item }}"
+    permanent: true
+    state: enabled
+    immediate: true
+  loop:
+    - 10250/tcp       # Kubelet API
+    - 30000-32767/tcp # NodePort Services
+    - 8472/udp        # Cilium VXLAN
+    - 4240/tcp        # Cilium health checks
+    - 4244/tcp        # Hubble relay
+    - 9100/tcp        # Node Exporter
+    - 4240/tcp        # Cilium health checks
+    - 4244/tcp        # Hubble relay
+  when: "'workers' in group_names"

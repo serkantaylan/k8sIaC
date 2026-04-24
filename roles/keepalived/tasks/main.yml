@@ -1,0 +1,28 @@
+---
+# Keepalived Role - Virtual IP failover for HAProxy
+
+- name: Install Keepalived
+  ansible.builtin.dnf:
+    name: keepalived
+    state: present
+
+- name: Configure Keepalived
+  ansible.builtin.template:
+    src: keepalived.conf.j2
+    dest: /etc/keepalived/keepalived.conf
+    mode: '0644'
+    backup: true
+  notify: Restart keepalived
+
+- name: Allow VRRP protocol in firewall
+  ansible.posix.firewalld:
+    rich_rule: 'rule protocol value="vrrp" accept'
+    permanent: true
+    state: enabled
+    immediate: true
+
+- name: Enable and start Keepalived service
+  ansible.builtin.systemd:
+    name: keepalived
+    enabled: true
+    state: started

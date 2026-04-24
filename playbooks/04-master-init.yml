@@ -1,0 +1,13 @@
+---
+# Playbook 04 - Initialize First Master
+# Runs kubeadm init on the first master node
+
+- name: Initialize first master node
+  hosts: "{{ groups['masters'][0] }}"
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../group_vars/all.yml
+  
+  roles:
+    - master_init

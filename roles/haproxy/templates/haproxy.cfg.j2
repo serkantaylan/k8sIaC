@@ -1,0 +1,117 @@
+#---------------------------------------------------------------------
+# Global settings
+#---------------------------------------------------------------------
+global
+    log         /dev/log local0
+    chroot      /var/lib/haproxy
+    pidfile     /var/run/haproxy.pid
+    maxconn     4000
+    user        haproxy
+    group       haproxy
+    daemon
+    stats socket /var/lib/haproxy/stats
+
+#---------------------------------------------------------------------
+# Common defaults
+#---------------------------------------------------------------------
+defaults
+    mode                    tcp
+    log                     global
+    option                  tcplog
+    option                  dontlognull
+    option                  redispatch
+    retries                 3
+    timeout queue           1m
+    timeout connect         10s
+    timeout client          1m
+    timeout server          1m
+    timeout check           10s
+    maxconn                 3000
+
+#---------------------------------------------------------------------
+# Kubernetes API Frontend
+#---------------------------------------------------------------------
+frontend kubernetes-api
+    bind *:{{ haproxy.api_port }}
+    mode tcp
+    option tcplog
+    default_backend kubernetes-api-backend
+
+#---------------------------------------------------------------------
+# Kubernetes API Backend
+#---------------------------------------------------------------------
+backend kubernetes-api-backend
+    mode tcp
+    balance roundrobin
+    option tcp-check
+    option log-health-checks
+    
+{% for node in master_nodes %}
+    server {{ node.name }} {{ node.ip }}:6443 check fall 3 rise 2
+{% endfor %}
+
+#---------------------------------------------------------------------
+# HAProxy Stats
+#---------------------------------------------------------------------
+listen stats
+    bind *:{{ haproxy.stats_port }}
+    mode http
+    stats enable
+    stats uri /stats
+    stats refresh 10s
+    stats admin if LOCALHOST
+    stats auth {{ haproxy.stats_user }}:{{ haproxy.stats_password }}
+
+#---------------------------------------------------------------------
+# HTTPS Frontend (SSL Termination)
+#---------------------------------------------------------------------
+frontend https-in
+    bind *:443 ssl crt /etc/haproxy/certs/ssl-certificate.pem
+    mode http
+    option httplog
+
+    acl is_jenkins hdr(host) -i jenkins.example.com
+    acl is_harbor hdr(host) -i harbor.example.com
+    acl is_sonarqube hdr(host) -i sonarqube.example.com
+
+    use_backend jenkins-backend if is_jenkins
+    use_backend harbor-backend if is_harbor
+    use_backend sonarqube-backend if is_sonarqube
+
+#---------------------------------------------------------------------
+# Jenkins Backend
+#---------------------------------------------------------------------
+backend jenkins-backend
+    mode http
+    balance roundrobin
+    option httpchk GET /login
+    http-request set-header X-Forwarded-Port %[dst_port]
+    http-request add-header X-Forwarded-Proto https
+    server jenkins 192.168.100.14:8080 check fall 3 rise 2
+
+#---------------------------------------------------------------------
+# Harbor Backend
+#---------------------------------------------------------------------
+backend harbor-backend
+    mode http
+    balance roundrobin
+    option httpchk
+    http-check send meth GET uri /api/v2.0/health ver HTTP/1.1 hdr Host harbor.example.com
+    http-check expect status 200
+    http-request set-header X-Forwarded-Port %[dst_port]
+    http-request add-header X-Forwarded-Proto https
+    server harbor-primary 192.168.100.12:80 check fall 3 rise 2
+    server harbor-standby 192.168.100.13:80 check fall 3 rise 2 backup
+
+#---------------------------------------------------------------------
+# SonarQube Backend
+#---------------------------------------------------------------------
+backend sonarqube-backend
+    mode http
+    balance roundrobin
+    option httpchk
+    http-check send meth GET uri /api/system/status ver HTTP/1.1 hdr Host sonarqube.example.com
+    http-check expect status 200
+    http-request set-header X-Forwarded-Port %[dst_port]
+    http-request add-header X-Forwarded-Proto https
+    server sonarqube 192.168.100.13:9000 check fall 3 rise 2

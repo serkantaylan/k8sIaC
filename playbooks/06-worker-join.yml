@@ -1,0 +1,13 @@
+---
+# Playbook 06 - Join Worker Nodes
+# Joins all worker nodes to the cluster
+
+- name: Join worker nodes
+  hosts: workers
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../group_vars/all.yml
+  
+  roles:
+    - worker_join

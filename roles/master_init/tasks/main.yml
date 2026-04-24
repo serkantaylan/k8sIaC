@@ -1,0 +1,73 @@
+---
+# Master Init Role - Initialize first Kubernetes master node
+
+- name: Create kubeadm config directory
+  ansible.builtin.file:
+    path: /root/kubeadm
+    state: directory
+    mode: '0755'
+
+- name: Generate kubeadm configuration file
+  ansible.builtin.template:
+    src: kubeadm-config.yaml.j2
+    dest: /root/kubeadm/kubeadm-config.yaml
+    mode: '0644'
+
+- name: Check if cluster is already initialized
+  ansible.builtin.stat:
+    path: /etc/kubernetes/admin.conf
+  register: kubeconfig_check
+
+- name: Initialize Kubernetes cluster
+  ansible.builtin.shell: |
+    kubeadm init --config=/root/kubeadm/kubeadm-config.yaml --upload-certs 2>&1
+  register: kubeadm_init
+  when: not kubeconfig_check.stat.exists
+
+- name: Save kubeadm init output
+  ansible.builtin.copy:
+    content: "{{ kubeadm_init.stdout }}"
+    dest: /root/kubeadm/kubeadm-init-output.txt
+    mode: '0600'
+  when: kubeadm_init is changed
+
+- name: Create .kube directory for root
+  ansible.builtin.file:
+    path: /root/.kube
+    state: directory
+    mode: '0755'
+
+- name: Copy admin.conf to root .kube
+  ansible.builtin.copy:
+    src: /etc/kubernetes/admin.conf
+    dest: /root/.kube/config
+    remote_src: true
+    mode: '0600'
+
+- name: Generate join command for masters
+  ansible.builtin.shell: |
+    kubeadm token create --print-join-command
+  register: join_command
+  changed_when: false
+
+- name: Get certificate key for control plane join
+  ansible.builtin.shell: |
+    kubeadm init phase upload-certs --upload-certs 2>/dev/null | tail -1
+  register: certificate_key
+  changed_when: false
+
+- name: Set facts for join commands
+  ansible.builtin.set_fact:
+    k8s_join_command: "{{ join_command.stdout }}"
+    k8s_certificate_key: "{{ certificate_key.stdout }}"
+  
+- name: Save join command to file
+  ansible.builtin.copy:
+    content: |
+      # Worker Join Command:
+      {{ k8s_join_command }}
+      
+      # Master Join Command:
+      {{ k8s_join_command }} --control-plane --certificate-key {{ k8s_certificate_key }}
+    dest: /root/kubeadm/join-commands.txt
+    mode: '0600'

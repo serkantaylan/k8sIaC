@@ -1,0 +1,14 @@
+---
+# Playbook 02 - HAProxy and Keepalived Setup
+# Configures load balancer with VIP failover
+
+- name: Configure HAProxy and Keepalived
+  hosts: haproxy
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../group_vars/all.yml
+  
+  roles:
+    - haproxy
+    - keepalived
